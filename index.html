@@ -278,7 +278,9 @@ async function load(){
     const res=await fetch(API);
     if(!res.ok) throw new Error('HTTP '+res.status);
     const txt=await res.text();
-    const json=JSON.parse(txt.replace(/^[^(]+\(/,'').replace(/\);?\s*$/,''));
+const match = txt.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);/);
+if (!match) throw new Error("Formato inesperado de Google");
+const json = JSON.parse(match[1]);
     const tbl=json.table;
     if(!tbl||!tbl.rows) throw new Error('Sin datos');
 
