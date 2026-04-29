@@ -207,24 +207,18 @@ tbody tr:nth-child(even):hover td{background:rgba(0,163,224,.04)}
         <button class="ta" id="tu1" onclick="swTab('u')">📭 No enviadas <span class="tbg" id="bu">0</span></button>
       </div>
 
-      <!-- TABLA ENVIADAS -->
       <div id="ps">
         <div class="ts_"><table><thead><tr>
-          <th style="width:220px" onclick="srt('cn')">Nombre Campaña <span class="ar" id="a-cn">↕</span></th>
+          <th style="width:200px" onclick="srt('cn')">Nombre Campaña <span class="ar" id="a-cn">↕</span></th>
+          <th style="width:200px" onclick="srt('name')">Campaña (Name) <span class="ar" id="a-name">↕</span></th>
           <th style="width:100px" onclick="srt('dt')">Fecha <span class="ar" id="a-dt">↓</span></th>
-          <th style="width:200px" onclick="srt('name')">Email (Name) <span class="ar" id="a-name">↕</span></th>
-          <th style="width:200px" onclick="srt('subj')">Asunto <span class="ar" id="a-subj">↕</span></th>
-          <th style="width:170px" onclick="srt('wf')">Workflow <span class="ar" id="a-wf">↕</span></th>
-          <th style="width:85px" class="nr" onclick="srt('sent')">Enviados <span class="ar" id="a-sent">↕</span></th>
           <th style="width:90px" class="nr" onclick="srt('dlv')">Entregados <span class="ar" id="a-dlv">↕</span></th>
-          <th style="width:80px" class="nr" onclick="srt('opnd')">Aperturas <span class="ar" id="a-opnd">↕</span></th>
-          <th style="width:90px" class="nr" onclick="srt('or')">% Apertura <span class="ar" id="a-or">↕</span></th>
+          <th style="width:90px" class="nr" onclick="srt('orReal')">% Apertura <span class="ar" id="a-orReal">↕</span></th>
           <th style="width:75px" class="nr" onclick="srt('clkd')">Clicks <span class="ar" id="a-clkd">↕</span></th>
-          <th style="width:80px" class="nr" onclick="srt('cr')">% Clicks <span class="ar" id="a-cr">↕</span></th>
-          <th style="width:75px" class="nr" onclick="srt('ctr')">CTR (%) <span class="ar" id="a-ctr">↕</span></th>
-          <th style="width:105px" class="nr" onclick="srt('hbr')">% Hard Bounce <span class="ar" id="a-hbr">↕</span></th>
+          <th style="width:75px" class="nr" onclick="srt('ctrReal')">CTR (%) <span class="ar" id="a-ctrReal">↕</span></th>
           <th style="width:95px" class="nr" onclick="srt('us')">Cancelaciones <span class="ar" id="a-us">↕</span></th>
-          <th style="width:100px" class="nr" onclick="srt('usr')">% Cancelación <span class="ar" id="a-usr">↕</span></th>
+          <th style="width:210px" onclick="srt('subj')">Asunto <span class="ar" id="a-subj">↕</span></th>
+          <th style="width:180px" onclick="srt('wf')">Workflow <span class="ar" id="a-wf">↕</span></th>
         </tr></thead><tbody id="tbs"></tbody></table></div>
       </div>
 
@@ -495,7 +489,13 @@ function srt(k){sd=sk===k?sd*-1:-1;sk=k;render();}
 function sru(k){ud=uk===k?ud*-1:-1;uk=k;render();}
 function doSort(arr,k,d){
   return arr.slice().sort((a,b)=>{
-    let av=a[k],bv=b[k];
+    // Compute on-the-fly for real ratios
+    let av= k==='orReal' ? (a.sent>0?a.opnd/a.sent*100:0)
+          : k==='ctrReal'? (a.dlv>0?a.clkd/a.dlv*100:0)
+          : a[k];
+    let bv= k==='orReal' ? (b.sent>0?b.opnd/b.sent*100:0)
+          : k==='ctrReal'? (b.dlv>0?b.clkd/b.dlv*100:0)
+          : b[k];
     if(Array.isArray(av))av=av.join(',');
     if(Array.isArray(bv))bv=bv.join(',');
     if(av==null)av=d>0?Infinity:-Infinity;
@@ -510,8 +510,8 @@ function render(){
   document.getElementById('bs').textContent=fS.length;
   document.getElementById('bu').textContent=fU.length;
 
-  // Sort arrows
-  ['cn','dt','name','subj','wf','sent','dlv','opnd','or','clkd','cr','ctr','hbr','us','usr'].forEach(k=>{
+  // Sort arrows — sent table uses orReal and ctrReal keys
+  ['cn','name','dt','dlv','orReal','clkd','ctrReal','us','subj','wf'].forEach(k=>{
     const el=document.getElementById('a-'+k);
     if(el)el.textContent=sk===k?(sd===1?'↑':'↓'):'↕';
     const th=document.querySelector(`[onclick="srt('${k}')"]`);
@@ -524,35 +524,39 @@ function render(){
     if(th)th.classList.toggle('st',uk===k);
   });
 
-  // KPIs
+  // KPIs — apertura = sum(opnd)/sum(sent)*100, CTR = sum(clkd)/sum(dlv)*100
   const totD=fS.reduce((a,r)=>a+r.dlv,0);
   const totC=fS.reduce((a,r)=>a+r.clkd,0);
   const totS=fS.reduce((a,r)=>a+r.sent,0);
   const totO=fS.reduce((a,r)=>a+r.opnd,0);
-  const aO=fS.length?fS.reduce((a,r)=>a+(r.or||0),0)/fS.length:0;
+  const totUS=fS.reduce((a,r)=>a+r.us,0);
+  // Real ratios: agregados por suma, no promedio de porcentajes
+  const aO=totS>0?(totO/totS*100):0;
+  const aCt=totD>0?(totC/totD*100):0;
   const aCl=fS.length?fS.reduce((a,r)=>a+(r.cr||0),0)/fS.length:0;
-  const aCt=fS.length?fS.reduce((a,r)=>a+(r.ctr||0),0)/fS.length:0;
   const pA=S.length?(fS.length/S.length*100):0;
   document.getElementById('kr').innerHTML=`
     <div class="kc"><div class="tt">Total emails enviados</div><div class="ki">📨</div><div class="kl">Envíos totales</div><div class="kv">${totS.toLocaleString('es-CL')}</div></div>
     <div class="kc"><div class="tt">Total emails entregados</div><div class="ki">📬</div><div class="kl">Entregados totales</div><div class="kv">${totD.toLocaleString('es-CL')}</div></div>
-    <div class="kc"><div class="tt">Promedio % apertura</div><div class="ki">👁️</div><div class="kl">% Apertura prom.</div><div class="kv b">${aO.toFixed(1)}%</div></div>
-    <div class="kc"><div class="tt">Promedio % clicks</div><div class="ki">👆</div><div class="kl">% Clicks prom.</div><div class="kv b">${aCl.toFixed(1)}%</div></div>
-    <div class="kc"><div class="tt">CTR = clicks / entregados × 100</div><div class="ki">📈</div><div class="kl">CTR prom.</div><div class="kv b">${aCt.toFixed(1)}%</div></div>
-    <div class="kc"><div class="tt">Clicks totales registrados</div><div class="ki">🖱️</div><div class="kl">N. Clicks totales</div><div class="kv">${totC.toLocaleString('es-CL')}</div></div>`;
+    <div class="kc"><div class="tt">Aperturas / Enviados × 100</div><div class="ki">👁️</div><div class="kl">% Apertura real</div><div class="kv b">${aO.toFixed(1)}%</div></div>
+    <div class="kc"><div class="tt">Clicks totales registrados</div><div class="ki">🖱️</div><div class="kl">N. Clicks totales</div><div class="kv">${totC.toLocaleString('es-CL')}</div></div>
+    <div class="kc"><div class="tt">Clicks / Entregados × 100</div><div class="ki">📈</div><div class="kl">CTR real</div><div class="kv b">${aCt.toFixed(1)}%</div></div>
+    <div class="kc"><div class="tt">Total cancelaciones de suscripción</div><div class="ki">🚫</div><div class="kl">Cancelaciones totales</div><div class="kv">${totUS.toLocaleString('es-CL')}</div></div>`;
 
-  // TOPS
+  // TOPS — usar apertura real (opnd/sent*100) y CTR real (clkd/dlv*100)
   function topC(title,type,items,vk){
     const c=type==='bst'?'bst':'wst',icon=c==='bst'?'🏆':'⚠️';
     if(!items.length)return `<div class="tc"><div class="tti ${c}">${icon} ${title}</div><span style="color:var(--mt);font-size:12px">Sin datos</span></div>`;
     return `<div class="tc"><div class="tti ${c}">${icon} ${title}</div><div class="tis">${items.map((r,i)=>`<div class="ti ${c}"><div class="tr_ ${c}">#${i+1}</div><div class="tn" title="${r.cn||r.name}">${r.cn||r.name}</div><div class="tv ${c}">${r[vk].toFixed(1)}%</div></div>`).join('')}</div></div>`;
   }
-  const wO=fS.filter(r=>r.or!==null),wC=fS.filter(r=>r.ctr!==null);
+  // Calcular ratios reales por fila para tops
+  const wO=fS.filter(r=>r.sent>0).map(r=>({...r,orReal:r.opnd/r.sent*100}));
+  const wC=fS.filter(r=>r.dlv>0).map(r=>({...r,ctrReal:r.clkd/r.dlv*100}));
   document.getElementById('tg').innerHTML=
-    topC('Top 3 — Mejor % Apertura','bst',wO.slice().sort((a,b)=>b.or-a.or).slice(0,3),'or')+
-    topC('Top 3 — Mejor CTR (%)','bst',wC.slice().sort((a,b)=>b.ctr-a.ctr).slice(0,3),'ctr')+
-    topC('Top 3 — Peor % Apertura','wst',wO.slice().sort((a,b)=>a.or-b.or).slice(0,3),'or')+
-    topC('Top 3 — Peor CTR (%)','wst',wC.slice().sort((a,b)=>a.ctr-b.ctr).slice(0,3),'ctr');
+    topC('Top 3 — Mejor % Apertura','bst',wO.slice().sort((a,b)=>b.orReal-a.orReal).slice(0,3),'orReal')+
+    topC('Top 3 — Mejor CTR (%)','bst',wC.slice().sort((a,b)=>b.ctrReal-a.ctrReal).slice(0,3),'ctrReal')+
+    topC('Top 3 — Peor % Apertura','wst',wO.slice().sort((a,b)=>a.orReal-b.orReal).slice(0,3),'orReal')+
+    topC('Top 3 — Peor CTR (%)','wst',wC.slice().sort((a,b)=>a.ctrReal-b.ctrReal).slice(0,3),'ctrReal');
 
   // Summary
   const dates=fS.map(r=>r.dt).filter(Boolean).sort();
@@ -567,22 +571,19 @@ function render(){
       const bc=r.ctry==='MX'?'bmx':r.ctry==='CL'?'bcl':'bna';
       const bl=r.ctry==='MX'?'MX':r.ctry==='CL'?'CL':'—';
       const wf=r.wf.length?r.wf.join(', '):'—';
+      const orReal=r.sent>0?r.opnd/r.sent*100:null;
+      const ctrReal=r.dlv>0?r.clkd/r.dlv*100:null;
       return `<tr>
         <td title="${r.cn}" style="overflow:hidden;text-overflow:ellipsis;font-weight:500">${r.cn||'—'}</td>
-        <td style="color:var(--mt);font-size:11px">${fD(r.dt)}</td>
         <td><div class="nc"><span class="bdg ${bc}">${bl}</span><span class="nt" title="${r.name}">${r.name}</span></div></td>
+        <td style="color:var(--mt);font-size:11px">${fD(r.dt)}</td>
+        <td class="nr">${fN(r.dlv)}</td>
+        <td class="nr">${pct(orReal,15)}</td>
+        <td class="nr">${fN(r.clkd)}</td>
+        <td class="nr">${pct(ctrReal,5)}</td>
+        <td class="nr">${fN(r.us)}</td>
         <td title="${r.subj}" style="overflow:hidden;text-overflow:ellipsis;color:var(--mt)">${r.subj||'—'}</td>
         <td title="${wf}" style="overflow:hidden;text-overflow:ellipsis;color:var(--mt);font-size:11px">${wf}</td>
-        <td class="nr">${fN(r.sent)}</td>
-        <td class="nr">${fN(r.dlv)}</td>
-        <td class="nr">${fN(r.opnd)}</td>
-        <td class="nr">${pct(r.or,15)}</td>
-        <td class="nr">${fN(r.clkd)}</td>
-        <td class="nr">${pct(r.cr,5)}</td>
-        <td class="nr">${pct(r.ctr,5)}</td>
-        <td class="nr">${pct(r.hbr,5)}</td>
-        <td class="nr">${fN(r.us)}</td>
-        <td class="nr">${pct(r.usr,2)}</td>
       </tr>`;
     }).join('');
   }
@@ -613,8 +614,12 @@ function exportCSV(){
   const data=isS?doSort(fS,sk,sd):doSort(fU,uk,ud);
   let h,rows;
   if(isS){
-    h=['Nombre Campaña','Fecha','Email (Name)','Asunto','Workflows','Enviados','Entregados','Aperturas','% Apertura','Clicks','% Clicks','CTR (%)','% Hard Bounce','Cancelaciones','% Cancelación'];
-    rows=data.map(r=>[`"${(r.cn||'').replace(/"/g,'""')}"`,fD(r.dt),`"${r.name.replace(/"/g,'""')}"`,`"${(r.subj||'').replace(/"/g,'""')}"`,`"${r.wf.join('; ')}"`,r.sent,r.dlv,r.opnd,r.or!=null?r.or.toFixed(1)+'%':'',r.clkd,r.cr!=null?r.cr.toFixed(1)+'%':'',r.ctr!=null?r.ctr.toFixed(1)+'%':'',r.hbr!=null?r.hbr.toFixed(1)+'%':'',r.us,r.usr!=null?r.usr.toFixed(1)+'%':''].join(','));
+    h=['Nombre Campaña','Campaña (Name)','Fecha','Entregados','% Apertura','Clicks','CTR (%)','Cancelaciones','Asunto','Workflow'];
+    rows=data.map(r=>{
+      const orR=r.sent>0?r.opnd/r.sent*100:null;
+      const ctrR=r.dlv>0?r.clkd/r.dlv*100:null;
+      return [`"${(r.cn||'').replace(/"/g,'""')}"`,`"${r.name.replace(/"/g,'""')}"`,fD(r.dt),r.dlv,orR!=null?orR.toFixed(1)+'%':'',r.clkd,ctrR!=null?ctrR.toFixed(1)+'%':'',r.us,`"${(r.subj||'').replace(/"/g,'""')}"`,`"${r.wf.join('; ')}"`].join(',');
+    });
   }else{
     h=['Nombre Campaña','Fecha','Email (Name)','Asunto','Workflows','País'];
     rows=data.map(r=>[`"${(r.cn||'').replace(/"/g,'""')}"`,fD(r.dt),`"${r.name.replace(/"/g,'""')}"`,`"${(r.subj||'').replace(/"/g,'""')}"`,`"${r.wf.join('; ')}"`,r.ctry==='MX'?'México':r.ctry==='CL'?'Chile':'No especifica'].join(','));
